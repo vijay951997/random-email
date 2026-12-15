@@ -9,16 +9,49 @@
 <body>
     <div class="container">
         <h1>Random Email Generator</h1>
-        <p>Generated Email: <span id="randomEmail"></span></p>
-        <button onclick="generateEmail()">Generate Email</button>
-        
-        <!-- Form for receiving emails -->
-        <form id="emailForm" action="mailto:your@email.com" method="post" enctype="text/plain">
-            <input type="email" id="userEmail" name="userEmail" placeholder="Enter your email address" required>
-            <button type="submit">Receive Email</button>
+
+        <h2>Temporary inbox</h2>
+        <p>This address receives real email.</p>
+        <p id="inboxAddress" class="address"></p>
+        <button type="button" id="copyAddressButton">Copy</button>
+        <button type="button" id="refreshButton">Refresh</button>
+        <button type="button" id="newAddressButton">New address</button>
+        <p id="inboxStatus" role="status"></p>
+        <ul id="messages" aria-label="Received emails"></ul>
+        <section id="messageView" hidden>
+            <h3 id="messageSubject"></h3>
+            <p id="messageFrom"></p>
+            <iframe id="messageBody" title="Email content"
+                sandbox="allow-popups allow-popups-to-escape-sandbox"></iframe>
+        </section>
+        <p class="note">
+            Inboxes have no password: anyone who knows the address can read its mail.
+            Don't use it for private or important accounts. Messages are deleted automatically.
+            Powered by <a href="https://maildrop.cc" target="_blank" rel="noopener">Maildrop</a>.
+        </p>
+
+        <h2>Dummy addresses</h2>
+        <p>For test data only. These can't receive email.</p>
+        <form id="generatorForm" class="options">
+            <label>Domain
+                <select id="domain">
+                    <option>example.com</option>
+                    <option>example.org</option>
+                    <option>example.net</option>
+                </select>
+            </label>
+            <label>How many
+                <input type="number" id="count" min="1" max="100" value="1" required>
+            </label>
+            <button type="submit">Generate</button>
         </form>
+
+        <ul id="results" aria-label="Generated emails"></ul>
+        <button type="button" id="copyButton">Copy</button>
+        <p id="status" role="status"></p>
     </div>
 
     <script src="script.js"></script>
+    <script src="inbox.js"></script>
 </body>
 </html>

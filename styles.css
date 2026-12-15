@@ -28,3 +28,83 @@ button {
 button:hover {
     background-color: #0056b3;
 }
+
+
+.options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    justify-content: center;
+    align-items: center;
+}
+
+.options select,
+.options input {
+    padding: 8px;
+    font-size: 16px;
+}
+
+#results {
+    list-style: none;
+    margin: 20px 0;
+    padding: 0;
+    max-height: 300px;
+    overflow-y: auto;
+    font-family: monospace;
+    font-size: 18px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+#status {
+    min-height: 1.2em;
+}
+
+.address {
+    font-family: monospace;
+    font-size: 20px;
+    overflow-wrap: anywhere;
+}
+
+#messages {
+    list-style: none;
+    margin: 20px 0;
+    padding: 0;
+}
+
+.message {
+    width: 100%;
+    margin-bottom: 8px;
+    text-align: left;
+    color: #222;
+    background-color: #eef4fb;
+    overflow-wrap: anywhere;
+}
+
+.message:hover {
+    background-color: #d8e7f8;
+}
+
+.message span {
+    display: block;
+    margin-top: 4px;
+    font-size: 14px;
+}
+
+#messageView {
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+#messageBody {
+    width: 100%;
+    height: 400px;
+    box-sizing: border-box;
+    border: 1px solid #ccc;
+    background-color: #fff;
+}
+
+.note {
+    font-size: 14px;
+    color: #555;
+}
