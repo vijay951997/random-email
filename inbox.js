@@ -4,13 +4,14 @@
 {
     const API_URL = "https://api.maildrop.cc/graphql";
     const STORAGE_KEY = "mailbox";
-    const POLL_INTERVAL_MS = 15000; // Maildrop asks for no more than one listing per 10 seconds.
+    const POLL_INTERVAL_MS = 15000;
+    const MIN_REFRESH_GAP_MS = 10000; // Maildrop asks for no more than one listing per 10 seconds.
 
     const LIST_QUERY = `query GetInbox($mailbox: String!) {
         inbox(mailbox: $mailbox) { id subject date headerfrom }
     }`;
     const MESSAGE_QUERY = `query GetMessage($mailbox: String!, $id: String!) {
-        message(mailbox: $mailbox, id: $id) { id subject headerfrom html }
+        message(mailbox: $mailbox, id: $id) { id subject headerfrom html data }
     }`;
 
     // Emails are untrusted. The iframe sandbox stops scripts and forms; this policy
@@ -27,6 +28,9 @@
 
     let mailbox = "";
     let openMessageId = null;
+    let refreshTimer = null;
+    let lastRefreshAt = -Infinity;
+    let latestRefresh = 0;
 
     function newMailboxName() {
         const bytes = crypto.getRandomValues(new Uint8Array(8));
@@ -80,11 +84,27 @@
         }));
     }
 
+    // Every refresh goes through this one timer, so clicks and polling share the cooldown.
+    function scheduleRefresh(delay) {
+        clearTimeout(refreshTimer);
+        const cooldown = lastRefreshAt + MIN_REFRESH_GAP_MS - performance.now();
+        refreshTimer = setTimeout(refreshInbox, Math.max(delay, cooldown, 0));
+    }
+
+    function requestRefresh() {
+        status.textContent = "Checking for email…";
+        scheduleRefresh(0);
+    }
+
     async function refreshInbox() {
-        const requested = mailbox;
+        refreshTimer = null;
+        if (document.hidden) return; // Resumes on visibilitychange.
+
+        lastRefreshAt = performance.now();
+        const refresh = ++latestRefresh;
         try {
-            const { inbox } = await queryMaildrop(LIST_QUERY, { mailbox: requested });
-            if (requested !== mailbox) return; // The address changed while waiting.
+            const { inbox } = await queryMaildrop(LIST_QUERY, { mailbox });
+            if (refresh !== latestRefresh) return; // Superseded by a newer refresh or address.
 
             // Re-render only on change, so polling doesn't steal keyboard focus.
             const shownIds = [...messageList.querySelectorAll("button")].map((button) => button.dataset.id);
@@ -95,15 +115,21 @@
                 ? inbox.length + (inbox.length === 1 ? " message" : " messages")
                 : "Waiting for email. New messages appear automatically.";
         } catch (error) {
-            if (requested === mailbox) showError(error);
+            if (refresh === latestRefresh) showError(error);
+        } finally {
+            // Keep polling, unless a refresh is already waiting to run.
+            if (refresh === latestRefresh && refreshTimer === null) {
+                scheduleRefresh(POLL_INTERVAL_MS);
+            }
         }
     }
 
-    function messageDocument(body) {
-        // Maildrop returns the plain text in the html field when there is no HTML part.
-        // Look for real tags, since plain text often contains "<https://...>" links.
-        const htmlTag = /<(?:!doctype|html|head|body|div|p|br|table|span|a|img|b|strong|em|i|h[1-6]|ul|ol|pre|font|center)[\s/>]/i;
-        if (htmlTag.test(body)) return MESSAGE_HEAD + body;
+    function messageDocument({ html, data }) {
+        const body = html || "";
+        // The html field holds plain text when the email has no HTML part, so check
+        // the content type in the raw message.
+        if (/^content-type:\s*text\/html/im.test(data || "")) return MESSAGE_HEAD + body;
+
         const pre = document.createElement("pre");
         pre.style.whiteSpace = "pre-wrap";
         pre.textContent = body;
@@ -118,7 +144,7 @@
             if (!message) throw new Error("That message has been deleted.");
             element("messageSubject").textContent = message.subject || "(no subject)";
             element("messageFrom").textContent = "From: " + message.headerfrom;
-            element("messageBody").srcdoc = messageDocument(message.html || "");
+            element("messageBody").srcdoc = messageDocument(message);
             messageView.hidden = false;
         } catch (error) {
             if (openMessageId === id) showError(error);
@@ -132,17 +158,17 @@
         element("inboxAddress").textContent = name + "@maildrop.cc";
         messageList.replaceChildren();
         messageView.hidden = true;
-        status.textContent = "Checking for email…";
-        refreshInbox();
+        latestRefresh++; // Ignore any response still on its way for the old address.
+        requestRefresh();
     }
 
     element("copyAddressButton").addEventListener("click", () => copyText(mailbox + "@maildrop.cc", status));
-    element("refreshButton").addEventListener("click", refreshInbox);
+    element("refreshButton").addEventListener("click", requestRefresh);
     element("newAddressButton").addEventListener("click", () => useMailbox(newMailboxName()));
 
-    setInterval(() => {
-        if (!document.hidden) refreshInbox();
-    }, POLL_INTERVAL_MS);
+    document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) scheduleRefresh(0);
+    });
 
     // Keep the same address across reloads, so a pending email isn't lost.
     useMailbox(localStorage.getItem(STORAGE_KEY) || newMailboxName());
